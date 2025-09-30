@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+option csharp_namespace = "BetReportAPI.gRPC";
+package betreport;
+
+import "google/api/annotations.proto";
+
+enum CmdType {
+  UNKNOWN = 0;
+  WAGER_GAME_STATISTICS = 1; // 遊戲投注統計紀錄
+  WAGER_DAY_STATISTICS = 2;  // 日投注統計紀錄
+  WAGER_LIST = 3;            // 投注紀錄
+}
+// =============================
+// 通用請求格式
+// =============================
+message CmdRequest {
+  CmdType cmd_id = 1; // 方法識別
+  bytes data = 2;     // 對應 Request， 例如cmd_id =1 就是WagerGameStatisticsRequest 
+}
+// =============================
+// 通用回應格式
+// =============================
+message CmdResponse{
+  bool success = 1;   // 是否成功
+  string code = 2;    // 狀態碼
+  string message = 3; // 訊息
+  bytes data = 4;     // 最終 Response 的序列化 bytes
+}
+
+// =============================
+// 遊戲投注統計
+// =============================
+message WagerGameStatisticsRequest {
+  string member_id = 1;
+  double date = 2;      // Unix timestamp
+  int32 game_type = 3;
+}
+
+message WagerGameStatisticsViewModel {
+  int32 game_id = 1;
+  int64 wager_result = 2;
+}
+
+message WagerGameStatisticsResponse {
+  repeated WagerGameStatisticsViewModel data = 1;
+}
+
+// =============================
+// 日投注統計
+// =============================
+message WagerDayStatisticsRequest {
+  string member_id = 1;
+}
+
+message WagerDayStatisticsViewModel {
+  double date = 1;     // Unix timestamp
+  int64 wager_result = 2;
+  int32 game_type = 3;
+}
+
+message WagerDayStatisticsResponse {
+  repeated WagerDayStatisticsViewModel data = 1;
+}
+
+// =============================
+// 投注紀錄
+// =============================
+message WagerListRequest {
+  string member_id = 1;
+  double date = 2;       // Unix timestamp
+  int32 game_id = 3;
+  double date_wager = 4; // Unix timestamp，可空時傳 0
+  int32 page_size = 5;
+}
+
+message WagerViewModel {
+  double date_wager = 1;
+  string wager_serial = 2;
+  int32 table_id = 3;
+  int32 table_group_id = 4;
+  string table_name = 5;
+  int32 round_number = 6;
+  int64 item_card_id = 7;
+  string item_card_name = 8;
+  int64 bet_point = 9;
+  int64 wager_result = 10;
+  int64 win_point = 11;
+  int64 after_point = 12;
+  string tax_point = 13;
+  int32 is_anomaly = 14;
+  string tag = 15;
+  string ante = 16;
+}
+
+message WagerListResponse {
+  repeated WagerViewModel data = 1;
+}
+
+// =============================
+// gRPC Service
+// =============================
+service BetReportService {
+  rpc GetGameStatistics (WagerGameStatisticsRequest) returns (WagerGameStatisticsResponse);
+  rpc GetDayStatistics (WagerDayStatisticsRequest) returns (WagerDayStatisticsResponse);
+  rpc GetList (WagerListRequest) returns (WagerListResponse);
+
+  // 通用入口 (非 gRPC 呼叫走這裡)
+  rpc CallByCommand (CmdRequest) returns (CmdResponse) {
+    option (google.api.http) = {
+      post: "/grpc/betreport/call"
+      body: "*"
+    };
+  }
+}
